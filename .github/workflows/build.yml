@@ -1,0 +1,33 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.3 }
+      # نفس مفتاح التوقيع بين النسخ حتى يشتغل التحديث بدون حذف التطبيق
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+      - name: Add uBlock Origin
+        run: |
+          curl -fL -o "$RUNNER_TEMP/ublock.xpi" https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi
+          mkdir -p app/src/main/assets/extensions/ublock
+          unzip -q "$RUNNER_TEMP/ublock.xpi" -d app/src/main/assets/extensions/ublock
+      - run: gradle assembleDebug --no-daemon
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk hurr-browser.apk
+          gh release create "v${{ github.run_number }}" hurr-browser.apk --title "متصفح حر v${{ github.run_number }}" --notes "APK for arm64 phones"
