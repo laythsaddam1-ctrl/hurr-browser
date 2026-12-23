@@ -1,11 +1,10 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
     namespace = "io.github.laythsaddam.hurr"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "io.github.laythsaddam.hurr"
         minSdk = 26
