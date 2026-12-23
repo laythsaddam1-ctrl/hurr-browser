@@ -53,7 +53,11 @@ object Downloader {
             }
             status("اكتمل التنزيل: Download/Hurr")
         } catch (e: Exception) {
-            status("فشل التنزيل: " + (e.message?.takeLast(200) ?: "خطأ غير معروف"))
+            status(
+                if (e.message?.contains("Unsupported URL") == true)
+                    "ما لكيت فيديو بهاي الصفحة. افتح صفحة الفيديو نفسه، شغّله، وبعدين اضغط ⬇"
+                else "فشل التنزيل: " + (e.message?.takeLast(200) ?: "خطأ غير معروف")
+            )
         }
     }
 

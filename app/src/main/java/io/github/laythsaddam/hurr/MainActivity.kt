@@ -134,9 +134,19 @@ class MainActivity : Activity() {
 
             override fun onCanGoBack(session: GeckoSession, value: Boolean) { canGoBack = value }
 
-            // الروابط التي تفتح بنافذة جديدة تفتح بنفس الصفحة
+            // النوافذ الجديدة: نفس الموقع يفتح مباشرة، وغيره نسأل (أغلبها إعلانات)
             override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
-                session.loadUri(uri)
+                if (!uri.startsWith("http")) return null
+                if (Uri.parse(uri).host == Uri.parse(currentUrl).host) {
+                    session.loadUri(uri)
+                } else {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("الصفحة تريد تفتح نافذة")
+                        .setMessage(uri.take(150))
+                        .setPositiveButton("افتح") { _, _ -> session.loadUri(uri) }
+                        .setNegativeButton("امنع", null)
+                        .show()
+                }
                 return null
             }
         }
