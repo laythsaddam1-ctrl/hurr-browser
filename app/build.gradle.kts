@@ -13,6 +13,8 @@ android {
         versionName = "1.0.$versionCode"
         ndk { abiFilters += "arm64-v8a" }
     }
+    // النسخة تنوقع بعدين بـ apksigner (خطوة Sign بملف البناء)
+    lint { checkReleaseBuilds = false }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

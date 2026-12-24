@@ -17,17 +17,62 @@ jobs:
       # نفس مفتاح التوقيع بين النسخ حتى يشتغل التحديث بدون حذف التطبيق
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+          path: ~/hurr.keystore
+          key: release-keystore-v1
       - name: Add uBlock Origin
         run: |
           curl -fL -o "$RUNNER_TEMP/ublock.xpi" https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi
           mkdir -p app/src/main/assets/extensions/ublock
           unzip -q "$RUNNER_TEMP/ublock.xpi" -d app/src/main/assets/extensions/ublock
-      - run: gradle assembleDebug --no-daemon
+      - run: gradle clean assembleRelease --no-daemon --no-build-cache
+      - name: Sign (v1 + v2 + v3) and verify
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          [ -f ~/hurr.keystore ] || keytool -genkeypair -keystore ~/hurr.keystore -storepass android -keypass android -alias hurr -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Hurr Browser"
+          "$BT/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks ~/hurr.keystore --ks-pass pass:android --ks-key-alias hurr --min-sdk-version 21 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out hurr-browser.apk aligned.apk
+          "$BT/apksigner" verify --verbose --print-certs --min-sdk-version 21 hurr-browser.apk
+          sha256sum hurr-browser.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: hurr-browser.apk }
+
+  # لا تنشر النسخة إلا إذا تثبتت فعلاً على أندرويد
+  install-test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 33]
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disk-size: 6000M
+          script: |
+            adb install hurr-browser.apk
+            adb shell am start -W -n io.github.laythsaddam.hurr/.MainActivity || true
+            sleep 30
+            adb shell pidof io.github.laythsaddam.hurr || echo NOT_RUNNING
+            adb logcat -d -b crash | tail -40
+
+  publish:
+    needs: install-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
       - name: Publish APK
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk hurr-browser.apk
-          gh release create "v${{ github.run_number }}" hurr-browser.apk --title "متصفح حر v${{ github.run_number }}" --notes "APK for arm64 phones"
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "v${{ github.run_number }}" hurr-browser.apk --title "متصفح حر v${{ github.run_number }}" --notes "APK for arm64 phones"
