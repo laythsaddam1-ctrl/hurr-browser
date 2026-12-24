@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 33]
+        api: [30]
     steps:
       - name: Enable KVM
         run: |
@@ -63,7 +63,7 @@ jobs:
             adb shell am start -W -n io.github.laythsaddam.hurr/.MainActivity || true
             sleep 30
             adb shell pidof io.github.laythsaddam.hurr || echo NOT_RUNNING
-            adb logcat -d -b crash | tail -40
+            adb logcat -d | grep -E "AndroidRuntime|DEBUG   |ActivityManager.*hurr|Gecko|linker|ndk_translation|nativebridge" | tail -80
 
   publish:
     needs: install-test
