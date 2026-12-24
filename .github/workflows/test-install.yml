@@ -1,0 +1,30 @@
+name: Test install
+on:
+  push:
+    branches: [test-install]
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 33]
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: curl -fL -o app.apk https://github.com/laythsaddam1-ctrl/hurr-browser/releases/download/v3/hurr-browser.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disk-size: 6000M
+          script: |
+            adb install app.apk 2>&1 | tee result.txt
+            adb shell am start -W -n io.github.laythsaddam.hurr/.MainActivity || true
+            sleep 30
+            adb shell pidof io.github.laythsaddam.hurr || echo NOT_RUNNING
+            adb logcat -d | grep -E "PackageManager|FATAL|AndroidRuntime" | tail -60
